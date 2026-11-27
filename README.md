@@ -71,10 +71,15 @@ Point your MCP client at the binary over stdio. Example client config:
 
 ### Protocol version
 
-The server speaks **MCP `2025-11-25`** (the latest revision) by default and negotiates
-down to `2025-06-18`, `2025-03-26`, or `2024-11-05` for older clients. This tracks the
-pinned `rmcp = "1.7"` SDK: `get_info` advertises rmcp's latest known revision, so
-bumping `rmcp` is what adopts future MCP versions — no handler changes needed.
+The server speaks **MCP `2026-07-28`** (the latest revision, which drops the `initialize`
+handshake). A client that does send `initialize` gets `2025-11-25`, or `2025-06-18`,
+`2025-03-26` or `2024-11-05` if it asks for one of those. This tracks the `rmcp` 3 SDK:
+`get_info` advertises rmcp's latest known revision, so bumping `rmcp` is what adopts future
+MCP versions, with no handler changes needed.
+
+`rmcp` is declared with `default-features = false` so that chrono, which is unmaintained
+(RUSTSEC-2026-0543), stays out of the dependency tree. Nothing here needs rmcp's `chrono` or
+`base64` defaults.
 
 ## Tools
 
