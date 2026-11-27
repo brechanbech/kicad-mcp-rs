@@ -33,9 +33,14 @@ async fn main() -> anyhow::Result<()> {
 }
 
 /// Configures `tracing` to write structured logs to stderr, honoring `RUST_LOG`.
+///
+/// The default filter matches the explicit event targets used in this workspace
+/// (`kicad_mcp.*` here, `kicad.*` in kicad-access) as well as module paths. Filtering
+/// by crate name alone matched none of them, so nothing was logged by default. The
+/// trailing dot in `kicad.` keeps out dependencies such as `kicad_ipc_rs`.
 fn init_tracing() {
     let filter = EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| EnvFilter::new("kicad_mcp_server=info,kicad_access=info"));
+        .unwrap_or_else(|_| EnvFilter::new("kicad_mcp=info,kicad.=info,kicad_access=info"));
     tracing_subscriber::fmt()
         .with_env_filter(filter)
         .with_writer(std::io::stderr)

@@ -41,12 +41,20 @@ impl KicadCli {
 
     /// Creates a handle to a `kicad-cli` at an explicit path.
     ///
-    /// Use this on systems where the binary isn't on `PATH` (common on FreeBSD/macOS
-    /// where it lives under the KiCad app bundle or `/usr/local/bin`).
+    /// Use this where the binary isn't on `PATH`: inside the KiCad app bundle on
+    /// macOS, under `C:\Program Files\KiCad\<version>\bin` on Windows, or behind a
+    /// wrapper script for a Flatpak install on Linux.
     pub fn at(program: impl Into<PathBuf>) -> Self {
         Self {
             program: program.into(),
         }
+    }
+
+    /// The program this handle runs: `kicad-cli` (resolved from `PATH` at spawn time)
+    /// or the explicit path given to [`KicadCli::at`].
+    #[must_use]
+    pub fn program(&self) -> &Path {
+        &self.program
     }
 
     /// Exports Gerber files for `pcb` into `out_dir`.
@@ -115,7 +123,14 @@ impl KicadCli {
             .args(args)
             .output()
             .await
-            .map_err(|e| Error::with_source(ErrorKind::Cli, e))?;
+            .map_err(|e| {
+                // Name the program: a spawn failure is almost always a missing or wrong
+                // binary, and the bare io::Error ("No such file or directory") says not which.
+                Error::with_source(
+                    ErrorKind::Cli,
+                    format!("could not start `{}`: {e}", self.program.display()),
+                )
+            })?;
 
         if output.status.success() {
             tracing::debug!(target: "kicad.cli.exec.ok", code = ?output.status.code());
@@ -170,5 +185,27 @@ mod tests {
             .await
             .unwrap_err();
         assert_eq!(err.kind(), ErrorKind::File);
+    }
+
+    // Needs no kicad-cli either: the program path doesn't exist, so the spawn itself
+    // fails, and the error has to say which program it tried.
+    #[tokio::test]
+    async fn spawn_failure_names_the_program() {
+        let missing = std::env::temp_dir()
+            .join("kicad-mcp-no-such-dir")
+            .join("kicad-cli");
+        let cli = KicadCli::at(&missing);
+        assert_eq!(cli.program(), missing);
+
+        let board =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/two_resistor.kicad_pcb");
+        let err = cli.run_drc(&board).await.unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::Cli);
+        let source = std::error::Error::source(&err).expect("spawn failure carries a source");
+        assert!(
+            source.to_string().contains(&missing.display().to_string()),
+            "source should name {}: {source}",
+            missing.display()
+        );
     }
 }

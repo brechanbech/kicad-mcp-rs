@@ -6,6 +6,23 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `KICAD_CLI` environment variable: the path of the `kicad-cli` to run, for installs that
+  don't put it on `PATH` (macOS app bundle, Windows, Linux Flatpak). Unset or empty means
+  `kicad-cli` from `PATH`, as before. The server logs its choice at startup and warns when
+  `KICAD_CLI` does not name a file.
+- `KicadCli::program()` in `kicad-access`, returning the program a handle runs.
+
+### Fixed
+
+- Errors from a tool now include their cause. A `kicad-cli` that could not be started used
+  to report only "kicad-cli invocation failed". It now names the program and the OS
+  error, for example `could not start \`/x/kicad-cli\`: No such file or directory`.
+- Nothing was logged under the default filter. It named the crates, but every event uses
+  an explicit `kicad_mcp.*` or `kicad.*` target. The default is now
+  `kicad_mcp=info,kicad.=info,kicad_access=info`; `RUST_LOG` still overrides it.
+
 ### Changed
 
 - `rmcp` 3.12 (from 3.11), built with `default-features = false`. chrono, which is

@@ -63,11 +63,17 @@ Point your MCP client at the binary over stdio. Example client config:
   "mcpServers": {
     "kicad": {
       "command": "/path/to/target/release/kicad-mcp-rs",
-      "args": []
+      "args": [],
+      "env": {
+        "KICAD_CLI": "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli"
+      }
     }
   }
 }
 ```
+
+`env` is optional; leave it out when `kicad-cli` is already on `PATH`. See
+[Runtime prerequisites](#runtime-prerequisites) for where it usually lives.
 
 ### Protocol version
 
@@ -112,14 +118,24 @@ preserve every untouched byte (formatting, comments, unknown tokens) via
 
 ## Runtime prerequisites
 
-- `kicad-cli` on `PATH` (or construct `KicadCli::at(path)`) for the `cli` tools.
+- `kicad-cli` for the `cli` tools (DRC, quality gate, exports): either on `PATH`, or
+  named by the `KICAD_CLI` environment variable. An empty `KICAD_CLI` counts as unset.
+  The server logs which one it uses at startup, and warns if `KICAD_CLI` does not name a
+  file.
 - For `ipc`: the KiCad 10 GUI running with the API server enabled (Preferences >
   Plugins > IPC API), with a board/project open. There is no headless `kicad-cli`
   API server in KiCad 10, so unlike `files`/`cli` this backend needs the GUI. The
   pinned `kicad-ipc-rs` targets the KiCad 10 protobuf surface — see the version
   coupling note in `docs/architecture.md`.
-- On FreeBSD/macOS, `kicad-cli` is usually under `/usr/local/bin` or the app
-  bundle; on FreeBSD install `cad/kicad` from ports.
+- Where `kicad-cli` usually is:
+  - **macOS:** `/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli`, which is not on
+    `PATH`.
+  - **Windows:** `C:\Program Files\KiCad\<version>\bin\kicad-cli.exe`, which the
+    installer does not add to `PATH`.
+  - **Linux distro packages:** `/usr/bin`, already on `PATH`.
+  - **Linux Flatpak:** not on `PATH`. Point `KICAD_CLI` at a wrapper script that runs
+    `flatpak run --command=kicad-cli org.kicad.KiCad "$@"`.
+  - **FreeBSD:** `/usr/local/bin` once `cad/kicad` is installed from ports.
 
 ## Caveats worth reading first
 
